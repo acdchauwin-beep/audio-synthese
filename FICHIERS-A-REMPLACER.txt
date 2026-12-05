@@ -1,0 +1,19 @@
+Fichiers qui changent entre la version Replit (avec serveur) et la version Cloudflare.
+À utiliser seulement si vous passez par Replit pour envoyer le code sur GitHub (voir le guide).
+
+CRÉER      .node-version
+CRÉER      GUIDE-GITHUB-CLOUDFLARE.md
+CRÉER      artifacts/audio-synthese/public/_headers
+CRÉER      artifacts/audio-synthese/src/lib/errors.ts
+CRÉER      artifacts/audio-synthese/src/lib/gemini.ts
+CRÉER      artifacts/audio-synthese/src/lib/types.ts
+REMPLACER  README.md
+REMPLACER  artifacts/audio-synthese/src/App.tsx
+REMPLACER  artifacts/audio-synthese/src/components/access-gate.tsx
+REMPLACER  artifacts/audio-synthese/src/lib/api.ts
+REMPLACER  artifacts/audio-synthese/src/lib/document-model.ts
+REMPLACER  artifacts/audio-synthese/src/lib/recordings-db.ts
+REMPLACER  artifacts/audio-synthese/vite.config.ts
+REMPLACER  pnpm-workspace.yaml
+
+(.node-version est un fichier caché : créez-le avec le contenu 22.)

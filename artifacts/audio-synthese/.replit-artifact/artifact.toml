@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Audio Synthèse"
+description = "Une application française qui transforme des fichiers audio en transcription, résumé clair, points clés et synthèse détaillée."
+version = "1.0.0"
+id = "artifacts/audio-synthese"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25439
+
+[services.development]
+run = "pnpm --filter @workspace/audio-synthese run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/audio-synthese", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/audio-synthese/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25439"
+BASE_PATH = "/"
