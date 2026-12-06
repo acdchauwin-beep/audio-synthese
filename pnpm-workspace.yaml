@@ -165,6 +165,4 @@ overrides:
   # orval pins js-yaml to an exact version older than the CVE fix (>=4.3.2)
   js-yaml: '4.3.2'
 
-# Réglages repris du fichier .npmrc (utile si ce fichier caché n'est pas envoyé sur GitHub)
-autoInstallPeers: false
-strictPeerDependencies: false
+
