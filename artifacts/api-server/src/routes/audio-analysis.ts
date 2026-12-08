@@ -202,7 +202,9 @@ async function runPipeline(input: AnalysisInput, log: Logger): Promise<unknown> 
                 "Écoute l’enregistrement joint et transcris tout le contenu parlé de façon fidèle et lisible.",
                 languageInstruction,
                 "N’invente aucun passage manquant. Réponds uniquement avec la transcription, sans commentaire.",
-                "Si le fichier ne contient pas de parole intelligible, réponds exactement : [Aucune parole intelligible]",
+                "Ne renonce pas à la transcription pour un passage difficile : transcris chaque partie même partiellement audible (bruit de fond, voix lointaine, plusieurs personnes qui parlent, qualité médiocre, accent, mots coupés).",
+                "Pour un mot ou un passage vraiment incompréhensible, écris [inaudible] à sa place et continue.",
+                "Ne signale « [Aucune parole intelligible] » que si l’enregistrement ne contient absolument aucune parole compréhensible, même partielle.",
               ].join("\n"),
             },
             {
@@ -226,6 +228,19 @@ async function runPipeline(input: AnalysisInput, log: Logger): Promise<unknown> 
     if (finishReason === "MAX_TOKENS") {
       log.warn("Transcription truncated (MAX_TOKENS)");
       transcription += "\n\n[… transcription tronquée : l’enregistrement est très long …]";
+    }
+
+    // Aucune parole exploitable : on renvoie un message clair au lieu d'une synthèse inventée.
+    if (/^\[Aucune parole intelligible\]$/.test(transcription) || transcription.replace(/\[inaudible\]/gi, "").trim().length < 20) {
+      log.warn("No intelligible speech detected");
+      return AnalyzeAudioResponse.parse({
+        summary: "Aucune parole intelligible n’a pu être extraite de cet enregistrement.",
+        keyPoints: [],
+        detailedSynthesis:
+          "# Parole non intelligible\n\nL’enregistrement ne contient pas de parole exploitable (silence, bruit de fond, voix trop faibles ou trop couvertes). Essayez un enregistrement plus proche de la source sonore, sans bruit de fond, ou vérifiez que le fichier n’est pas corrompu.",
+        actionItems: [],
+        transcription,
+      });
     }
 
     // Étape 2 : résumé et synthèses à partir du texte (rapide, sans l'audio)
