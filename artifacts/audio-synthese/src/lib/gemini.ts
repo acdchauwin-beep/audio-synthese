@@ -5,7 +5,7 @@ import type { AudioAnalysis } from '@/lib/types';
 import { ApiError } from '@/lib/errors';
 
 const API_BASE = 'https://generativelanguage.googleapis.com';
-export const DEFAULT_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const MODEL_KEY = 'audio-synthese-model';
 const TRANSCRIPTION_MAX_TOKENS = 32768;
 const CHUNK_BYTES = 8 * 1024 * 1024;
