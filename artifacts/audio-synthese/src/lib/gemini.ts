@@ -282,7 +282,7 @@ export async function analyzeUploaded(key: string, uploaded: UploadedFile, langu
                             'Si un mot ou un passage est vraiment incompréhensible, écris [inaudible] à cet endroit et continue la transcription.',
               'L’enregistrement peut commencer par des rires, des bruits, des onomatopées, du silence ou de la musique : note-les brièvement entre crochets, par exemple [rires], puis continue d’écouter jusqu’à la fin du fichier, car la parole peut arriver plus tard.',
               'N’invente aucun passage manquant. Réponds uniquement avec la transcription, sans commentaire.',
-              'Utilise la réponse [Aucune parole intelligible] uniquement si l’enregistrement ne contient aucune parole compréhensible.',
+                            'Utilise la réponse [Aucune parole intelligible] uniquement si, après avoir écouté tout le fichier jusqu’à la fin, il ne contient aucune parole compréhensible. Ne conclus jamais à partir du début seul.',
             ].join('\n'),
           },
           { fileData: { fileUri: uploaded.uri, mimeType: uploaded.mimeType } },
