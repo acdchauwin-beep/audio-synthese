@@ -15,11 +15,7 @@ const OVERLOAD_RETRY_DELAYS: number[] = [5000, 15000, 45000];
 const QUOTA_RETRY_DELAYS: number[] = [20000];
 
 export function getModel(): string {
-  try {
-    return localStorage.getItem(MODEL_KEY)?.trim() || DEFAULT_MODEL;
-  } catch {
-    return DEFAULT_MODEL;
-  }
+  return DEFAULT_MODEL;
 }
 
 export function setModel(model: string) {
