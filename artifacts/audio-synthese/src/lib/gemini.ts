@@ -15,7 +15,11 @@ const OVERLOAD_RETRY_DELAYS = [5000, 15000, 45000];
 const QUOTA_RETRY_DELAYS = [20000];
 
 export function getModel(): string {
-  return 'gemini-2.5-pro';
+  try {
+    return localStorage.getItem(MODEL_KEY)?.trim() || DEFAULT_MODEL;
+  } catch {
+    return DEFAULT_MODEL;
+  }
 }
 
 export function setModel(model: string) {
