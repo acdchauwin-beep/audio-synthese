@@ -5,14 +5,14 @@ import type { AudioAnalysis } from '@/lib/types';
 import { ApiError } from '@/lib/errors';
 
 const API_BASE = 'https://generativelanguage.googleapis.com';
-export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_MODEL = 'gemini-2.5-flash';
 const MODEL_KEY = 'audio-synthese-model';
 const TRANSCRIPTION_MAX_TOKENS = 32768;
 const CHUNK_BYTES = 8 * 1024 * 1024;
 const FILE_READY_TIMEOUT_MS = 5 * 60 * 1000;
-// Attentes (en ms) avant chaque nouvel essai quand Gemini est surchargé (503, 500, 504) ou limité (429).
-const OVERLOAD_RETRY_DELAYS = [5000, 15000, 45000];
-const QUOTA_RETRY_DELAYS = [20000];
+// Attentes (en ms) avant chaque nouvel essai quand Gemini est surchargé (500, 503, 504) ou limité (429).
+const OVERLOAD_RETRY_DELAYS: number[] = [5000, 15000, 45000];
+const QUOTA_RETRY_DELAYS: number[] = [20000];
 
 export function getModel(): string {
   try {
@@ -99,9 +99,6 @@ export class GeminiError extends ApiError {
   }
 }
 
-// Statut réel renvoyé par Gemini, conservé pour décider d'un nouvel essai.
-type HttpFailure = GeminiError & { httpStatus?: number };
-
 async function toError(response: Response): Promise<GeminiError> {
   let detail = '';
   try {
@@ -111,20 +108,19 @@ async function toError(response: Response): Promise<GeminiError> {
     // réponse sans détail
   }
   const status = response.status;
-  let error: GeminiError;
   if (status === 401 || status === 403 || (status === 400 && /api key/i.test(detail))) {
-    error = new GeminiError(401, 'Votre clé Gemini n’est pas valide ou n’a plus accès à ce service. Vérifiez-la dans Google AI Studio.');
-  } else if (status === 429) {
-    error = new GeminiError(429, 'Le quota de votre clé Gemini est atteint pour le moment (limite par minute ou par jour). Réessayez dans quelques minutes, ou plus tard dans la journée.', true);
-  } else if (status === 503 || status === 500 || status === 504) {
-    error = new GeminiError(503, `Les serveurs de Gemini sont surchargés ou indisponibles pour le moment (erreur ${status}). Votre fichier n’est pas en cause : réessayez dans quelques minutes, ou choisissez un autre modèle dans « Réglages avancés ».`, true);
-  } else if (status === 404) {
-    error = new GeminiError(404, 'Ce modèle Gemini est introuvable ou n’est plus disponible. Choisissez un autre modèle dans « Réglages avancés ».');
-  } else {
-    error = new GeminiError(502, `La transcription a échoué (erreur Gemini ${status}). Vérifiez le format et la durée du fichier, puis réessayez.`, status === 400);
+    return new GeminiError(401, 'Votre clé Gemini n’est pas valide ou n’a plus accès à ce service. Vérifiez-la dans Google AI Studio.');
   }
-  (error as HttpFailure).httpStatus = status;
-  return error;
+  if (status === 429) {
+    return new GeminiError(429, 'Le quota de votre clé Gemini est atteint pour le moment (limite par minute ou par jour). Réessayez dans quelques minutes, ou plus tard dans la journée.', true);
+  }
+  if (status === 500 || status === 503 || status === 504) {
+    return new GeminiError(503, `Les serveurs de Gemini sont surchargés ou indisponibles pour le moment (erreur ${status}). Votre fichier n’est pas en cause : réessayez dans quelques minutes, ou choisissez un autre modèle dans « Réglages avancés ».`, true);
+  }
+  if (status === 404) {
+    return new GeminiError(404, 'Ce modèle Gemini est introuvable ou n’est plus disponible. Choisissez un autre modèle dans « Réglages avancés ».');
+  }
+  return new GeminiError(502, `La transcription a échoué (erreur Gemini ${status}). Vérifiez le format et la durée du fichier, puis réessayez.`, status === 400);
 }
 
 const networkError = () => new GeminiError(0, 'Connexion à Gemini impossible. Vérifiez votre connexion internet puis réessayez.');
@@ -139,16 +135,16 @@ async function gemini(key: string, path: string, init: RequestInit = {}): Promis
   }
 }
 
-// Comme gemini(), mais réessaie automatiquement si Gemini est surchargé (503, 500, 504) ou limité (429).
+// Comme gemini(), mais réessaie automatiquement si Gemini est surchargé (500, 503, 504) ou limité (429).
 async function geminiWithRetry(key: string, path: string, init: RequestInit = {}): Promise<Response> {
   let attempt = 0;
   for (;;) {
     const response = await gemini(key, path, init);
     if (response.ok) return response;
     const status = response.status;
-    const delays = status === 429 ? QUOTA_RETRY_DELAYS : status === 503 || status === 500 || status === 504 ? OVERLOAD_RETRY_DELAYS : [];
+    const delays: number[] = status === 429 ? QUOTA_RETRY_DELAYS : status === 500 || status === 503 || status === 504 ? OVERLOAD_RETRY_DELAYS : [];
     if (attempt >= delays.length) throw await toError(response);
-    await sleep(delays[attempt]);
+    await sleep(delays[attempt] ?? 5000);
     attempt += 1;
   }
 }
@@ -279,10 +275,10 @@ export async function analyzeUploaded(key: string, uploaded: UploadedFile, langu
               'Écoute l’enregistrement joint et transcris tout le contenu parlé de façon fidèle et lisible.',
               languageInstruction,
               'Transcris chaque partie, même si elle est seulement partiellement audible (bruit de fond, voix lointaine, plusieurs locuteurs, accent, mots coupés).',
-                            'Si un mot ou un passage est vraiment incompréhensible, écris [inaudible] à cet endroit et continue la transcription.',
+              'Si un mot ou un passage est vraiment incompréhensible, écris [inaudible] à cet endroit et continue la transcription.',
               'L’enregistrement peut commencer par des rires, des bruits, des onomatopées, du silence ou de la musique : note-les brièvement entre crochets, par exemple [rires], puis continue d’écouter jusqu’à la fin du fichier, car la parole peut arriver plus tard.',
               'N’invente aucun passage manquant. Réponds uniquement avec la transcription, sans commentaire.',
-                            'Utilise la réponse [Aucune parole intelligible] uniquement si, après avoir écouté tout le fichier jusqu’à la fin, il ne contient aucune parole compréhensible. Ne conclus jamais à partir du début seul.',
+              'Utilise la réponse [Aucune parole intelligible] uniquement si, après avoir écouté tout le fichier jusqu’à la fin, il ne contient aucune parole compréhensible. Ne conclus jamais à partir du début seul.',
             ].join('\n'),
           },
           { fileData: { fileUri: uploaded.uri, mimeType: uploaded.mimeType } },
@@ -293,4 +289,55 @@ export async function analyzeUploaded(key: string, uploaded: UploadedFile, langu
   });
   let transcription = transcriptionReply.text.trim();
   if (!transcription) throw new GeminiError(502, finishReasonMessage(transcriptionReply.finishReason));
-  if (transcriptionReply.finishReason === 'MAX_TOKENS')
+  if (transcriptionReply.finishReason === 'MAX_TOKENS') transcription += '\n\n[… transcription tronquée : l’enregistrement est très long …]';
+
+  const synthesisReply = await generate(key, {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          {
+            text: [
+              'Voici la transcription d’un enregistrement audio.',
+              'Rédige, dans la langue de la transcription : un résumé concis (3 à 5 phrases), 4 à 8 points clés et une synthèse détaillée.',
+              ...(synthesisTemplates[template] ?? synthesisTemplates.standard ?? []),
+              'Le champ actionItems est la liste des actions concrètes à entreprendre : décisions, tâches, engagements, suivis ou conseils à mettre en pratique, évoqués ou clairement recommandés dans l’enregistrement. Rédige chaque action en une phrase courte commençant par un verbe à l’infinitif. N’invente aucune action ; s’il n’y en a pas, renvoie une liste vide.',
+              'Reste fidèle au contenu, n’ajoute aucune information absente de la transcription.',
+              'Si la transcription indique qu’il n’y a pas de parole intelligible, dis-le clairement dans le résumé.',
+              '',
+              'TRANSCRIPTION :',
+              transcription,
+            ].join('\n'),
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseJsonSchema: {
+        type: 'object',
+        properties: {
+          summary: { type: 'string' },
+          keyPoints: { type: 'array', items: { type: 'string' } },
+          detailedSynthesis: { type: 'string' },
+          actionItems: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['summary', 'keyPoints', 'detailedSynthesis', 'actionItems'],
+      },
+      maxOutputTokens: 8192,
+    },
+  });
+  if (!synthesisReply.text) throw new GeminiError(502, finishReasonMessage(synthesisReply.finishReason));
+
+  let parsed: { summary?: unknown; keyPoints?: unknown; detailedSynthesis?: unknown; actionItems?: unknown };
+  try {
+    parsed = JSON.parse(synthesisReply.text);
+  } catch {
+    throw new GeminiError(502, 'Le résultat généré est incomplet. Réessayez avec cet enregistrement.');
+  }
+  const strings = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);
+  if (typeof parsed.summary !== 'string' || typeof parsed.detailedSynthesis !== 'string') {
+    throw new GeminiError(502, 'Le résultat généré est incomplet. Réessayez avec cet enregistrement.');
+  }
+  return { transcription, summary: parsed.summary, keyPoints: strings(parsed.keyPoints), detailedSynthesis: parsed.detailedSynthesis, actionItems: strings(parsed.actionItems) };
+}
